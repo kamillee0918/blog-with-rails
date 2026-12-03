@@ -276,4 +276,18 @@ class PostTest < ActiveSupport::TestCase
     results = Post.by_tag("Ruby")
     assert_includes results, post
   end
+
+  # 목록은 listing_scope(includes(:tags) + with_attached_cover_image) 위에 distinct 스코프를
+  # 얹고, 페이지 수와 404 판정은 Kaminari 의 total_count 로 한다. 태그 두 개가 함께 걸리는
+  # 글은 조인 결과에 두 줄로 나오므로, count 쿼리가 distinct 를 잃으면 두 번 세어진다.
+  # Kaminari 1.3 이 total_count 의 eager_load/preload 처리를 바꿨기 때문에 고정해 둔다.
+  test "태그 여러 개가 걸리는 글도 total_count 에서 한 번만 센다" do
+    post = Post.create!(title: "Count Probe", published_at: 1.day.ago, category: "Test")
+    post.tag_list = "count-probe-a, count-probe-b"
+
+    listing = Post.published.includes(:tags).with_attached_cover_image
+
+    assert_equal 1, listing.search("count-probe").page(1).total_count
+    assert_equal 1, listing.by_tag("count-probe-a").page(1).total_count
+  end
 end
