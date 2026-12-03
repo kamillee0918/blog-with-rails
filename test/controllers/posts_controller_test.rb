@@ -142,6 +142,41 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match posts(:one).title, response.body
   end
 
+  # === 프런트 페이지와 목록의 body 클래스 ===
+  #
+  # body.home 은 프런트 페이지 전용 전폭 레이아웃(site.css)을 켠다. URL 이 아니라 렌더된
+  # 템플릿으로 정해야 한다 — 루트에 page 가 붙으면 목록(show_all)이 렌더되는데, 거기에
+  # home 이 붙으면 목록 컨테이너의 최대 폭과 좌우 여백이 사라진다.
+
+  test "루트는 프런트 페이지이고 body 에 home 이 붙는다" do
+    delete logout_url
+    get root_path
+
+    assert_response :success
+    assert_select "body.home"
+  end
+
+  test "루트에 page 가 붙으면 목록이 렌더되고 home 이 붙지 않는다" do
+    delete logout_url
+
+    get root_path(page: 1)
+    assert_response :success
+    assert_select "h1.ts-page__title", "Explore all posts"
+    assert_select "body.home", false
+
+    get posts_page_path(page: 1)
+    assert_response :success
+    assert_select "body.home", false
+  end
+
+  test "/posts 는 프런트 페이지이므로 home 이 붙는다" do
+    delete logout_url
+    get posts_path
+
+    assert_response :success
+    assert_select "body.home"
+  end
+
   # === 존재하지 않는 카테고리 · 태그 · 연도 ===
   #
   # 이 셋은 열거 가능한 값이고 링크로만 도달한다. 매칭이 0건이라는 것은 잘못된 URL 을
