@@ -10,13 +10,13 @@ class TagTest < ActiveSupport::TestCase
     Tag.create!(name: "ruby")
     duplicate = Tag.new(name: "ruby")
     assert_not duplicate.valid?
-    assert_includes duplicate.errors[:name], "has already been taken"
+    assert duplicate.errors.of_kind?(:name, :taken)
   end
 
   test "validates presence of name" do
     tag = Tag.new(name: "")
     assert_not tag.valid?
-    assert_includes tag.errors[:name], "can't be blank"
+    assert tag.errors.of_kind?(:name, :blank)
   end
 
   test "find_or_create_by_name normalizes and finds existing" do
@@ -41,11 +41,26 @@ class TagTest < ActiveSupport::TestCase
     post2 = Post.create!(title: "Post 2", published_at: Time.current, category: "Test")
     post2.tags << ruby_tag
 
-    results = Tag.popular_with_counts(10)
+    results = Tag.popular_with_counts(10, locale: :ko)
     # ruby should be first (2 posts), rails second (1 post)
     assert_equal "ruby", results.first[0]
     assert_equal 2, results.first[1]
     # javascript has no posts, should not appear
     assert_not results.map(&:first).include?("javascript")
+  end
+
+  test "인기 태그는 지금 언어의 글만 센다" do
+    ko = Post.create!(title: "Ko Tagged", category: "Test", published_at: 1.day.ago)
+    ko.tag_list = "shared-topic, ko-topic"
+    ja = Post.create!(title: "日本語タグ", category: "Test", published_at: 1.day.ago, locale: "ja")
+    ja.tag_list = "shared-topic, ja-topic"
+
+    ko_counts = Tag.popular_with_counts(10, locale: :ko).to_h
+    ja_counts = Tag.popular_with_counts(10, locale: :ja).to_h
+
+    assert_equal 1, ko_counts["shared-topic"]
+    assert_nil ko_counts["ja-topic"]
+    assert_equal 1, ja_counts["ja-topic"]
+    assert_nil ja_counts["ko-topic"]
   end
 end

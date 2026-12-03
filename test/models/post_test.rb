@@ -423,4 +423,32 @@ class PostTest < ActiveSupport::TestCase
     assert_equal 1200, post.reload.word_count
     assert_equal "3 min read", post.read_time
   end
+
+  test "한국어 글은 URL 에 언어 접두사가 없고 일본어 글은 ja 다" do
+    assert_nil create_post(title: "Korean Url").url_locale
+    assert_equal "ja", create_post(title: "日本語のURL", locale: "ja").url_locale
+  end
+
+  test "이전 · 다음 글은 같은 언어 안에서만 고른다" do
+    older_ja = create_post(title: "古い記事", locale: "ja", published_at: 3.days.ago)
+    middle_ko = create_post(title: "Middle Korean", published_at: 2.days.ago)
+    newer_ja = create_post(title: "新しい記事", locale: "ja", published_at: 1.day.ago)
+
+    assert_equal older_ja, newer_ja.previous_post
+    assert_equal newer_ja, older_ja.next_post
+    assert_not_equal older_ja, middle_ko.previous_post
+    assert_not_equal newer_ja, middle_ko.next_post
+  end
+
+  test "추천 글은 같은 언어 안에서만 고른다" do
+    ko = create_post(title: "Recommend Source")
+    ko.tag_list = "shared-recommend"
+    ja = create_post(title: "おすすめ", locale: "ja")
+    ja.tag_list = "shared-recommend"
+    other_ko = create_post(title: "Recommend Other")
+    other_ko.tag_list = "shared-recommend"
+
+    assert_equal [ other_ko ], ko.recommended_posts.to_a
+    assert_empty ja.recommended_posts.to_a
+  end
 end

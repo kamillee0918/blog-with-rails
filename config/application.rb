@@ -40,5 +40,10 @@ module BlogWithRails
 
     # 동적 오류 페이지 사용 (public/*.html 대신 컨트롤러/뷰 사용)
     config.exceptions_app = self.routes
+
+    # 글의 언어는 URL 로 정한다. 한국어는 접두사 없이(/posts/x), 일본어는 /ja 아래(/ja/posts/x).
+    # ApplicationController#switch_locale 이 경로의 :locale 만 보고 I18n.locale 을 바꾼다.
+    config.i18n.available_locales = [ :ko, :ja ]
+    config.i18n.default_locale = :ko
   end
 end
