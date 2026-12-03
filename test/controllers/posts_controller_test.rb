@@ -601,8 +601,9 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action='/ja/search']"
   end
 
-  # 라우트가 현재 요청의 locale 을 이어 받는 방식이라 locale 세그먼트가 없는 Active Storage
-  # 경로에는 붙지 않는다. default_url_options 로 넣으면 ?locale=ja 가 붙어 CDN 캐시가 갈린다.
+  # default_url_options 의 locale: "ja" 는 locale 세그먼트가 없는 Active Storage 경로에
+  # ?locale=ja 로 붙는다. 그러면 같은 표지가 언어마다 다른 URL 이 되어 CDN 캐시가 갈리므로
+  # ImageHelper 가 지운다.
   test "/ja 페이지의 표지 이미지 주소에는 locale 이 붙지 않는다" do
     ja = create_post(title: "表紙のある記事", slug: "with-cover", locale: "ja")
     ja.cover_image.attach(io: file_fixture("test_image.png").open, filename: "test_image.png", content_type: "image/png")

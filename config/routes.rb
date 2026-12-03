@@ -13,11 +13,8 @@ Rails.application.routes.draw do
   # /posts 같은 경로가 locale 로 읽히지 않는다. 로그인·업로드·헬스체크·에러 페이지는 언어가
   # 없으므로 스코프 밖에 둔다.
   #
-  # 이 스코프 안에서 만든 URL 에는 현재 요청의 :locale 이 자동으로 이어진다(Journey 의
-  # recall — 스코프 옵션에 locale 이 있으면 경로 앞쪽의 선택 세그먼트도 이어 받는다).
-  # 그래서 default_url_options 로 locale 을 넣지 않는다. 그렇게 하면 locale 세그먼트가
-  # 없는 Active Storage 경로에 ?locale=ja 가 붙어 /ja 페이지의 표지 URL 이 달라지고
-  # CDN 캐시가 둘로 갈린다. 다른 언어로 가는 링크만 locale: 을 명시한다(Post#url_locale).
+  # URL 을 만들 때의 locale 은 ApplicationController#default_url_options 가 채운다.
+  # 다른 언어로 가는 링크만 locale: 을 명시한다(Post#url_locale).
   scope "(:locale)", locale: /ja/ do
     # === Posts ===
     get "posts/page/:page", to: "posts#index", as: :posts_page, constraints: { page: /\d+/ }

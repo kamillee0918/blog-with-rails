@@ -33,7 +33,7 @@ module ImageHelper
       default_options[:fetchpriority] = "high"
     end
 
-    image_tag(variant, **default_options.merge(options))
+    image_tag(storage_url_for(variant), **default_options.merge(options))
   end
 
   # srcset을 포함한 반응형 이미지 태그 생성
@@ -62,14 +62,14 @@ module ImageHelper
       return nil unless source.attached?
 
       srcset = Post::COVER_SRCSET_VARIANTS.map do |width, name|
-        "#{url_for(source.variant(name))} #{width}w"
+        "#{storage_path_for(source.variant(name))} #{width}w"
       end.join(", ")
 
       default_variant = source.variant(Post::COVER_SRCSET_VARIANTS.fetch(Post::COVER_DEFAULT_WIDTH))
 
       default_options[:srcset] = srcset
       default_options.merge!(intrinsic_dimensions(source, max_width: Post::COVER_DEFAULT_WIDTH))
-      image_tag(default_variant, **default_options.merge(options))
+      image_tag(storage_url_for(default_variant), **default_options.merge(options))
 
     else
       # Fallback for other static images
@@ -101,9 +101,22 @@ module ImageHelper
     css_class = options[:class] || ""
 
     content_tag(:picture) do
-      concat tag(:source, type: "image/webp", srcset: url_for(webp_variant))
-      concat image_tag(fallback_variant, alt: alt_text, class: css_class, decoding: "async", **options.except(:alt, :class))
+      concat tag(:source, type: "image/webp", srcset: storage_path_for(webp_variant))
+      concat image_tag(storage_url_for(fallback_variant), alt: alt_text, class: css_class, decoding: "async", **options.except(:alt, :class))
     end
+  end
+
+  # Active Storage 의 경로·URL. /ja 페이지에서는 default_url_options 가 locale: "ja" 를
+  # 넣는데, Active Storage 라우트에는 locale 세그먼트가 없어 ?locale=ja 쿼리로 붙는다.
+  # 그러면 같은 표지가 언어마다 다른 URL 이 되어 CDN 캐시가 둘로 갈린다. locale: nil 로
+  # 지운다. polymorphic_* 를 쓰므로 resolve_model_to_route(:rails_storage_proxy)는 그대로
+  # 따른다 — url_for(record) 가 뷰에서 경로를, image_tag(record) 가 URL 을 내던 것과 같다.
+  def storage_path_for(record)
+    polymorphic_path(record, locale: nil)
+  end
+
+  def storage_url_for(record)
+    polymorphic_url(record, locale: nil)
   end
 
   private
