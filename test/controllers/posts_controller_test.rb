@@ -500,7 +500,9 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "日本語だけの記事"
     assert_not_includes response.body, @post.title
 
-    get root_url
+    # root_url 은 쓰지 않는다. 통합 테스트의 URL 헬퍼는 직전 요청(/ja)의 url_options 를
+    # 이어 받아 /ja 를 만든다.
+    get "/"
     assert_response :success
     assert_not_includes response.body, "日本語だけの記事"
   end
@@ -612,7 +614,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match %r{/rails/active_storage/}, response.body
-    assert_no_match(/locale=/, response.body)
+    assert_no_match(/locale=/, response.body, "언어 스코프 밖 경로(Active Storage, 로그아웃)에 ?locale=ja 가 붙었다")
   end
 
   test "/ja 에서 새 글을 쓰면 언어가 일본어로 골라져 있고, 저장 후 /ja 주소로 간다" do
@@ -634,7 +636,8 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_not_includes response.body, "クエリでは出ない"
 
+    # /404 를 직접 열면 200 이다(errors_controller_test). 여기서 보는 것은 500 이 아니라는 것.
     get "/404", params: { locale: "fr" }
-    assert_response :not_found
+    assert_response :success
   end
 end

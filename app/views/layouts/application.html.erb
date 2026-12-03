@@ -575,11 +575,12 @@ end %>
                           </li>
                           <% end %>
                             <li>
-                              <%= button_to "Logout" , logout_path, method: :delete, data: { turbo: false } %>
+                              <%# 로그인·로그아웃은 언어 스코프 밖이라, /ja 에서 locale 을 지우지 않으면 ?locale=ja 가 붙는다 %>
+                              <%= button_to "Logout" , logout_path(locale: nil), method: :delete, data: { turbo: false } %>
                             </li>
                             <% else %>
                               <li>
-                                <%= link_to "Login" , login_path, data: { turbo: false } %>
+                                <%= link_to "Login" , login_path(locale: nil), data: { turbo: false } %>
                               </li>
                               <% end %>
                     </ul>
