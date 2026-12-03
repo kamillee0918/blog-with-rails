@@ -1,4 +1,4 @@
-<% content_for :title, "Kamil Lee의 개발 일기" %>
+<% content_for :title, t("site.title") %>
 <%# 레이아웃이 body 에 home 을 붙이는 기준. URL 로 판정하지 않는다(layouts/application 참고). %>
 <% content_for :front_page, "true" %>
 
@@ -199,11 +199,11 @@
   <% else %>
     <div class="ts-front-page" style="min-height: 50vh; display: flex; align-items: center; justify-content: center;">
       <div class="ts-section-outer" style="text-align: center;">
-        <h2 style="font-size: 2rem; margin-bottom: 1rem;">아직 작성된 게시글이 없습니다.</h2>
-        <p style="color: #666;">첫 번째 게시글을 작성하여 블로그를 시작해보세요!</p>
+        <h2 style="font-size: 2rem; margin-bottom: 1rem;"><%= t("posts.empty.title") %></h2>
+        <p style="color: #666;"><%= t("posts.empty.body") %></p>
         <% if admin_signed_in? %>
           <div style="margin-top: 2rem;">
-            <%= link_to "새 글 작성하기", new_post_path, class: "wp-block-button__link", style: "background-color: var(--wp--preset--color--vivid-cyan-blue); color: white; padding: 10px 20px; border-radius: 5px; text-decoration: none;" %>
+            <%= link_to t("posts.empty.new_post"), new_post_path, class: "wp-block-button__link", style: "background-color: var(--wp--preset--color--vivid-cyan-blue); color: white; padding: 10px 20px; border-radius: 5px; text-decoration: none;" %>
           </div>
         <% end %>
       </div>

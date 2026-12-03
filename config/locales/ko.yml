@@ -1,0 +1,21 @@
+# 화면 문구. 언어는 URL 로 정한다(/ja 면 일본어) — ApplicationController#switch_locale.
+# ja.yml 과 키 집합이 같아야 한다(test/locales/locale_keys_test.rb). 운영은
+# i18n.fallbacks 라 ja 키가 빠져도 오류 없이 한국어가 나가므로 테스트로만 드러난다.
+# Search, Archives, N min read 같은 영어 라벨은 두 언어 공통이라 여기 두지 않는다.
+ko:
+  site:
+    title: "Kamil Lee의 개발 일기"
+    description: "Kamil Lee의 개발 블로그 — 소프트웨어 개발, 알고리즘, 프로그래밍 관련 글을 공유합니다."
+  aria:
+    open_search: "검색 열기"
+    search_input: "검색어 입력"
+    search: "검색"
+    github_profile: "GitHub 프로필"
+  posts:
+    empty:
+      title: "아직 작성된 게시글이 없습니다."
+      body: "첫 번째 게시글을 작성하여 블로그를 시작해보세요!"
+      new_post: "새 글 작성하기"
+  # 다른 언어로 가는 링크. 라벨은 가는 곳의 언어로 쓴다 — 한국어 페이지에서 日本語.
+  language_switch:
+    label: "日本語"

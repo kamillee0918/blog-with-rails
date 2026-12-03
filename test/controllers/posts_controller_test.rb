@@ -640,4 +640,28 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     get "/404", params: { locale: "fr" }
     assert_response :success
   end
+
+  # === 화면 언어 · 언어 전환 · hreflang ===
+  def canonical_host
+    "https://#{ENV["APP_HOST"].presence || "www.example.com"}"
+  end
+
+  test "/ja 는 lang · 사이트 제목 · 기본 설명문이 일본어다" do
+    get "/"
+    assert_select "html[lang=?]", "ko"
+    assert_select "title", text: /Kamil Lee의 개발 일기/
+
+    get "/ja"
+    assert_select "html[lang=?]", "ja"
+    assert_select "title", text: /Kamil Leeの開発日記/
+    assert_select "meta[name=description][content=?]", I18n.t("site.description", locale: :ja)
+  end
+
+  test "/ja 의 빈 목록 안내는 일본어다" do
+    get "/ja"
+
+    assert_select "h2", text: "記事はありません"
+    assert_includes response.body, "最初の記事を書いて、ブログを始めてみましょう！"
+    assert_select "a", text: "記事を書く"
+  end
 end
