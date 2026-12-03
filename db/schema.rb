@@ -61,14 +61,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.string "author"
     t.string "category"
     t.datetime "created_at", null: false
-    t.string "locale", default: "ko", null: false
     t.datetime "published_at"
     t.string "slug"
-    t.bigint "source_post_id"
     t.text "summary"
     t.string "title"
     t.datetime "updated_at", null: false
     t.integer "word_count"
+    t.string "locale", default: "ko", null: false
+    t.integer "source_post_id"
     t.index ["category"], name: "index_posts_on_category"
     t.index ["locale", "slug"], name: "index_posts_on_locale_and_slug", unique: true
     t.index ["published_at"], name: "index_posts_on_published_at"
