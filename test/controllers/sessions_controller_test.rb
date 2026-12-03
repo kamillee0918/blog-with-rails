@@ -111,4 +111,25 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     remaining = SessionsController::MAX_LOGIN_ATTEMPTS - 1
     assert_match /#{remaining} attempt/, flash[:alert]
   end
+
+  # Rack 3 은 기본적으로 RFC 7239 Forwarded 를 X-Forwarded-For 보다 먼저 믿고, Rails 8.1 의
+  # remote_ip 가 그것을 따른다(GHSA-2gff-2mmg-m73p). 클라이언트가 Forwarded 를 실어 IP 를
+  # 고를 수 있으면 실패 카운터가 IP 마다 따로 쌓여 잠금이 걸리지 않는다.
+  # config/initializers/forwarded_headers.rb 가 이 헤더를 보지 않게 한다.
+  test "a client-sent Forwarded header does not choose remote_ip" do
+    get login_url, headers: { "Forwarded" => "for=203.0.113.9" }
+
+    assert_equal "127.0.0.1", request.remote_ip
+  end
+
+  test "throttling cannot be dodged by rotating a Forwarded header" do
+    SessionsController::MAX_LOGIN_ATTEMPTS.times do |i|
+      post login_url, params: { email: @admin.email, password: "wrong" },
+                      headers: { "Forwarded" => "for=203.0.113.#{i + 1}" }
+    end
+
+    post login_url, params: { email: @admin.email, password: "wrong" },
+                    headers: { "Forwarded" => "for=203.0.113.99" }
+    assert_response :too_many_requests
+  end
 end

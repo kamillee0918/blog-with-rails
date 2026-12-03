@@ -154,6 +154,7 @@ Three traps it deliberately avoids, all of which produced false positives or noi
 
 - CSP in `config/initializers/content_security_policy.rb` is **report-only** (`unsafe_inline`/`unsafe_eval` currently required by TinyMCE/GA/MathJax).
 - Production-only headers in `config/initializers/security_headers.rb`; Cloudflare **and** Fly ingress addresses as trusted proxies in `config/initializers/cloudflare.rb` (real client IP for the brute-force logic). Fly's shared IPv4 can be reassigned — override with `FLY_INGRESS_IPS` rather than editing the file when `fly ips list` changes.
+- `config/initializers/forwarded_headers.rb` pins `Rack::Request.forwarded_priority` to `[ :x_forwarded ]`. Rack 3 otherwise trusts an RFC 7239 `Forwarded` header ahead of `X-Forwarded-For`, and Rails 8.1's `RemoteIp` follows it, so a client could pick its own `remote_ip` and spread failed logins across fake IPs (GHSA-2gff-2mmg-m73p). As of 2026-12-03 Fly/Thruster strip `Forwarded` before it reaches the app; the setting keeps that from being the only defence, and also keeps 8.1.4.1's `IpSpoofAttackError` (raised when `Forwarded` and XFF disagree) from hitting visitors whose own proxy adds `Forwarded`. `sessions_controller_test.rb` fails without it.
 - Suppression files: `config/brakeman.ignore` (currently empty), `config/bundler-audit.yml` — check these before "fixing" a scanner finding.
 
 ### Other conventions

@@ -18,6 +18,8 @@ class SessionsController < ApplicationController
   #
   # remote_ip 는 config/initializers/cloudflare.rb 가 Cloudflare 대역을
   # trusted_proxies 로 등록해 둔 덕분에 실제 클라이언트 IP 로 해석된다.
+  # 클라이언트가 Forwarded 헤더로 그 값을 고르지 못하게 하는 것은
+  # config/initializers/forwarded_headers.rb 다.
   before_action :reject_when_throttled, only: :create
 
   def new

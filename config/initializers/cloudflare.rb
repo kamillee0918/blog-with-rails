@@ -10,6 +10,9 @@
 #
 # Fly 의 사설 대역(fdaa::/16)과 루프백은 Rails 기본 TRUSTED_PROXIES 의
 # fc00::/7 · 127.0.0.0/8 에 이미 포함되지만, 공개 인그레스 주소는 아니다.
+#
+# 이 신뢰 모델은 X-Forwarded-For 기준이다. 클라이언트가 RFC 7239 Forwarded 로 IP 를
+# 고르지 못하도록 config/initializers/forwarded_headers.rb 가 그 헤더를 무시한다.
 
 if Rails.env.production?
   # Cloudflare IP 범위를 신뢰할 수 있는 프록시로 설정
