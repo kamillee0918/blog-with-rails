@@ -16,6 +16,12 @@ class Post < ApplicationRecord
   has_many :translations, class_name: "Post", foreign_key: :source_post_id, inverse_of: :source_post,
                           dependent: :nullify
 
+  # 한국어는 공백으로 나눈 단어 수(word_count)를 분당 180 단어로, 띄어쓰기가 거의
+  # 없는 일본어는 공백을 뺀 글자 수를 분당 500 자로 나눈다. 일본어 값은 실제 글을
+  # 보고 조정할 출발점이다.
+  WORDS_PER_MINUTE = 180
+  JA_CHARS_PER_MINUTE = 500
+
   # === 표지 variant ===
   #
   # 뷰가 실제로 요청하는 변환에만 이름을 붙인다. ImageHelper 는 인라인 해시 대신
@@ -188,8 +194,8 @@ class Post < ApplicationRecord
   # 저장 시점에 세어 둔 word_count 를 쓴다. 목록 카드마다 본문을 파싱하던 것을
   # 없애기 위한 것이므로, 여기서 content 를 건드리면 의미가 사라진다.
   def read_time
-    words_per_minute = 180
-    minutes = [ 1, (word_count.to_i / words_per_minute.to_f).ceil ].max
+    per_minute = locale == "ja" ? JA_CHARS_PER_MINUTE : WORDS_PER_MINUTE
+    minutes = [ 1, (word_count.to_i / per_minute.to_f).ceil ].max
     "#{minutes} min read"
   end
 
@@ -261,8 +267,19 @@ class Post < ApplicationRecord
   # read_time 이 쓸 단어 수를 저장 시점에 한 번만 센다.
   # Action Text 본문은 posts 컬럼이 아니라서 게시글 자체는 dirty 로 표시되지 않지만,
   # before_save 는 변경이 없어도 실행되므로 여기서 다시 세어 두면 항상 최신이다.
+  #
+  # 일본어는 단어 대신 글자를 센다(공백 제외). 저장된 본문의 코드 블록은 BASE64: 로
+  # 인코딩되어 있어서, 공백으로 나누는 한국어에서는 블록 하나가 1 단어지만 글자로
+  # 세면 인코딩 길이만큼 부풀어 읽기 시간이 수 분씩 늘어난다. 그래서 먼저 걷어 낸다.
   def sync_word_count
-    self.word_count = content.to_plain_text.to_s.split.size
+    text = content.to_plain_text.to_s
+
+    self.word_count =
+      if locale == "ja"
+        text.gsub(%r{BASE64:[A-Za-z0-9+/=]+}, "").gsub(/\s+/, "").length
+      else
+        text.split.size
+      end
   end
 
   # 영어 제목은 자동 slug 생성, 한국어 제목은 slug 비워둠 (ID로 접근)

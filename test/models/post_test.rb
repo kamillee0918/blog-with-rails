@@ -408,4 +408,19 @@ class PostTest < ActiveSupport::TestCase
     assert_equal ko, Post.find_by_slug_or_id("shared-lookup")
     assert_equal ja, Post.where(locale: "ja").find_by_slug_or_id("shared-lookup")
   end
+
+  test "일본어 글은 공백과 코드 블록을 뺀 글자 수를 센다" do
+    encoded = Base64.strict_encode64("puts 'hello'")
+    post = create_post(title: "文字数", locale: "ja",
+                       content: "<p>日本語の 文章です。</p><pre><code>BASE64:#{encoded}</code></pre>")
+
+    assert_equal 9, post.reload.word_count
+  end
+
+  test "일본어 글의 읽기 시간은 분당 글자 수로 계산한다" do
+    post = create_post(title: "読む時間", locale: "ja", content: "<p>#{'あ' * 1200}</p>")
+
+    assert_equal 1200, post.reload.word_count
+    assert_equal "3 min read", post.read_time
+  end
 end
