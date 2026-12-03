@@ -4,6 +4,15 @@ on:
   pull_request:
   push:
     branches: [ main ]
+  # main 은 push 가 없으면 검사되지 않는다. 2026-10-24 이후 한 달 넘게 그랬고, 그사이 공개된
+  # 보안 권고(Rails 8.1.4.1, Ruby 3.4.13 등)는 dependabot PR 의 CI 가 빨개진 뒤에야 드러났다.
+  # 코드가 그대로여도 결과가 바뀌는 검사(bundler-audit 의 권고 DB, brakeman --ensure-latest,
+  # 러너 이미지 — #178)를 위해 주 1회 main 을 다시 돌린다.
+  # 월요일 00:17 UTC(한국 09:17). 정각을 피한 것은 GitHub 의 정각 스케줄 지연을 피하기 위해서다.
+  schedule:
+    - cron: "17 0 * * 1"
+  # 권고가 공개된 직후처럼 다음 주를 기다릴 수 없을 때 Actions 탭에서 수동으로 돌린다.
+  workflow_dispatch:
 
 jobs:
   scan_ruby:
