@@ -2,7 +2,7 @@
 
 class ErrorsController < ApplicationController
   def not_found
-    @all_tags = Tag.popular_with_counts(10)
+    @all_tags = Tag.popular_with_counts(10, locale: I18n.locale)
     render status: :not_found
   end
 

@@ -486,4 +486,154 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     # The first post uses tts-entry__title, subsequent ones use ts-entry__title
     assert_select "h2", text: @post.title
   end
+
+  # === 언어별 URL (/ja) ===
+  def create_post(**attrs)
+    Post.create!({ category: "Tech", published_at: 1.day.ago }.merge(attrs))
+  end
+
+  test "일본어 목록에는 일본어 글만, 한국어 목록에는 한국어 글만 나온다" do
+    create_post(title: "日本語だけの記事", slug: "ja-only", locale: "ja")
+
+    get "/ja"
+    assert_response :success
+    assert_includes response.body, "日本語だけの記事"
+    assert_not_includes response.body, @post.title
+
+    get root_url
+    assert_response :success
+    assert_not_includes response.body, "日本語だけの記事"
+  end
+
+  test "같은 slug 의 한국어 글과 일본어 번역은 각자의 주소에서 열린다" do
+    translation = create_post(title: "翻訳された記事", locale: "ja", source_post: @post)
+    assert_equal @post.slug, translation.slug
+
+    get "/posts/#{@post.slug}"
+    assert_response :success
+    assert_includes response.body, @post.title
+    assert_not_includes response.body, "翻訳された記事"
+
+    get "/ja/posts/#{@post.slug}"
+    assert_response :success
+    assert_includes response.body, "翻訳された記事"
+  end
+
+  # 나중에 일본어판이 생기면 /ja/posts/x 가 그 글을 보여야 하므로 영구 이동(301)이 아니다.
+  test "일본어판이 없는 글을 /ja 로 열면 한국어 주소로 302 이동한다" do
+    get "/ja/posts/#{@post.slug}"
+
+    assert_response :found
+    assert_redirected_to "/posts/#{@post.slug}"
+  end
+
+  test "일본어로만 쓴 글을 /posts 로 열면 일본어 주소로 302 이동한다" do
+    create_post(title: "日本語オリジナル", slug: "ja-original", locale: "ja")
+
+    get "/posts/ja-original"
+
+    assert_response :found
+    assert_redirected_to "/ja/posts/ja-original"
+  end
+
+  test "다른 언어 글의 id 로 열어도 그 글의 정식 주소로 보낸다" do
+    get "/ja/posts/#{@post.id}"
+
+    assert_redirected_to "/posts/#{@post.slug}"
+  end
+
+  test "어느 언어에도 없는 글은 404 다" do
+    get "/ja/posts/no-such-post"
+
+    assert_response :not_found
+  end
+
+  test "수정 화면은 언어를 넘나들지 않는다" do
+    get "/ja/posts/#{@post.slug}/edit"
+
+    assert_response :not_found
+  end
+
+  test "태그 · 카테고리 · 아카이브 · 검색도 언어별로 나뉜다" do
+    ja = create_post(title: "タグ付き記事", slug: "tagged-ja", locale: "ja", category: "JaOnly",
+                     published_at: Time.zone.local(2024, 5, 1))
+    ja.tag_list = "ja-only-tag"
+    ko = create_post(title: "Korean Tagged", category: "KoOnly", published_at: Time.zone.local(2023, 5, 1))
+    ko.tag_list = "ko-only-tag"
+
+    get "/ja/posts/tag/ja-only-tag"
+    assert_response :success
+    assert_includes response.body, "タグ付き記事"
+    get "/posts/tag/ja-only-tag"
+    assert_response :not_found
+    get "/ja/posts/tag/ko-only-tag"
+    assert_response :not_found
+
+    get "/ja/posts/category/JaOnly"
+    assert_response :success
+    get "/posts/category/JaOnly"
+    assert_response :not_found
+
+    get "/ja/posts/archive/2024"
+    assert_response :success
+    get "/ja/posts/archive/2023"
+    assert_response :not_found
+
+    get "/ja/search/ja-only"
+    assert_includes response.body, "タグ付き記事"
+    get "/search/ja-only"
+    assert_not_includes response.body, "タグ付き記事"
+  end
+
+  test "/ja 의 검색폼은 언어를 지킨 채 경로형으로 넘긴다" do
+    get "/ja/search", params: { keyword: "rails" }
+
+    assert_redirected_to "/ja/search/rails"
+  end
+
+  test "/ja 페이지의 링크와 검색폼은 /ja 를 이어 받는다" do
+    create_post(title: "リンク確認", slug: "link-check", locale: "ja")
+
+    get "/ja"
+
+    assert_select "a[href='/ja/posts/link-check']"
+    assert_select "a[href='/ja']"
+    assert_select "form[action='/ja/search']"
+  end
+
+  # 라우트가 현재 요청의 locale 을 이어 받는 방식이라 locale 세그먼트가 없는 Active Storage
+  # 경로에는 붙지 않는다. default_url_options 로 넣으면 ?locale=ja 가 붙어 CDN 캐시가 갈린다.
+  test "/ja 페이지의 표지 이미지 주소에는 locale 이 붙지 않는다" do
+    ja = create_post(title: "表紙のある記事", slug: "with-cover", locale: "ja")
+    ja.cover_image.attach(io: file_fixture("test_image.png").open, filename: "test_image.png", content_type: "image/png")
+
+    get "/ja/posts/with-cover"
+
+    assert_response :success
+    assert_match %r{/rails/active_storage/}, response.body
+    assert_no_match(/locale=/, response.body)
+  end
+
+  test "/ja 에서 새 글을 쓰면 언어가 일본어로 골라져 있고, 저장 후 /ja 주소로 간다" do
+    get "/ja/posts/new"
+    assert_select "select[name='post[locale]'] option[selected][value='ja']"
+
+    post "/ja/posts", params: { post: { title: "新しい記事", slug: "new-ja", category: "Tech",
+                                        published_at: Time.current, locale: "ja" } }
+
+    assert_redirected_to "/ja/posts/new-ja"
+  end
+
+  # 언어는 경로의 /ja 로만 정한다. 쿼리스트링을 받으면 같은 내용에 주소가 하나 더 생기고,
+  # 없는 언어(fr)는 I18n::InvalidLocale 로 500 이 된다.
+  test "쿼리스트링의 locale 은 언어를 바꾸지 않는다" do
+    create_post(title: "クエリでは出ない", slug: "query-ja", locale: "ja")
+
+    get "/posts", params: { locale: "ja" }
+    assert_response :success
+    assert_not_includes response.body, "クエリでは出ない"
+
+    get "/404", params: { locale: "fr" }
+    assert_response :not_found
+  end
 end

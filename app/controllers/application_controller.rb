@@ -7,6 +7,7 @@ class ApplicationController < ActionController::Base
 
   helper_method :admin_signed_in?
 
+  around_action :switch_locale
   after_action :set_no_transform_cache_control
 
   # ActionDispatch::Http::Cache::Response::DEFAULT_CACHE_CONTROL 과 같은 값이다.
@@ -19,6 +20,14 @@ class ApplicationController < ActionController::Base
   CONDITIONAL_GET_CACHE_CONTROL = "max-age=0, private, must-revalidate"
 
   private
+
+  # 언어는 경로의 :locale(/ja/...)만 본다. 라우트 제약이 ja 만 통과시키므로 여기 오는
+  # 값은 항상 유효하다. params[:locale] 을 쓰면 /login?locale=fr 같은 쿼리스트링도
+  # 들어와 I18n::InvalidLocale 로 500 이 나고, /posts?locale=ja 처럼 같은 내용에
+  # 주소가 하나 더 생긴다.
+  def switch_locale(&action)
+    I18n.with_locale(request.path_parameters[:locale] || I18n.default_locale, &action)
+  end
 
   def set_no_transform_cache_control
     return unless response.media_type == "text/html"

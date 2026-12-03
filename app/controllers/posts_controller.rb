@@ -33,7 +33,9 @@ class PostsController < ApplicationController
       # 304 를 렌더하지만 액션을 중단하지는 않는다. category/page 가 붙은 요청은 그
       # 뒤에서 show_all 을 한 번 더 렌더하게 되어 DoubleRenderError 로 500 이 났다.
       # 파라미터 없는 /posts 는 두 번째 렌더가 없어 멀쩡했고, 그래서 오래 눈에 띄지 않았다.
-      return unless stale?(etag: [ @posts.cache_version, params[:category], params[:page] ])
+      #
+      # 언어(/ja)도 응답을 가르는 값이라 함께 넣는다.
+      return unless stale?(etag: [ @posts.cache_version, I18n.locale, params[:category], params[:page] ])
     end
 
     # 페이지 파라미터가 있거나(1페이지 포함) 카테고리가 있으면 show_all 레이아웃으로 표시
@@ -103,7 +105,7 @@ class PostsController < ApplicationController
 
   # GET /posts/new
   def new
-    @post = Post.new
+    @post = Post.new(locale: I18n.locale.to_s)
   end
 
   # GET /posts/1/edit
@@ -115,7 +117,7 @@ class PostsController < ApplicationController
     @post = Post.new(post_params)
 
     if @post.save
-      redirect_to @post, notice: "Post was successfully created."
+      redirect_to post_path(@post, locale: @post.url_locale), notice: "Post was successfully created."
     else
       render :new, status: :unprocessable_entity
     end
@@ -124,7 +126,7 @@ class PostsController < ApplicationController
   # PATCH/PUT /posts/:id
   def update
     if @post.update(post_params)
-      redirect_to @post, notice: "Post was successfully updated.", status: :see_other
+      redirect_to post_path(@post, locale: @post.url_locale), notice: "Post was successfully updated.", status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end
@@ -139,13 +141,32 @@ class PostsController < ApplicationController
   private
     # Use callbacks to share common setup or constraints between actions.
     # slug 또는 id로 Post 조회 (영어 제목은 slug, 한국어 제목은 id)
+    #
+    # 요청한 언어에 없는 글이면, 글 보기(show)에 한해 그 글이 있는 언어의 주소로 보낸다.
+    # /ja/posts/x 에 일본어판이 없으면 /posts/x 로, 일본어로만 쓴 글을 /posts/y 로 열면
+    # /ja/posts/y 로 간다. 302 인 이유는 나중에 그 언어판이 생기면 원래 주소가 그 글을
+    # 보여야 하기 때문이다 — 301 이면 브라우저와 검색엔진이 이동을 영구로 기억한다.
+    # 수정·삭제는 언어를 넘나들지 않는다(관리자는 /ja/posts/x/edit 처럼 글의 언어로 연다).
     def set_post
-      @post = post_scope.find_by_slug_or_id!(params[:id])
+      @post = post_scope.find_by_slug_or_id(params[:id])
+      return if @post
+
+      other = action_name == "show" && visible_posts.find_by_slug_or_id(params[:id])
+      raise ActiveRecord::RecordNotFound, "Couldn't find Post" unless other
+
+      redirect_to post_path(other, locale: other.url_locale)
     end
 
-    # 미공개(예약) 게시글은 관리자에게만 보인다.
-    def post_scope
+    # 미공개(예약) 게시글은 관리자에게만 보인다. 언어는 거르지 않는다 — 다른 언어의 글을
+    # 찾아 그 주소로 보낼 때만 쓴다. 목록·글 조회는 언어까지 거른 post_scope 를 쓴다.
+    def visible_posts
       admin_signed_in? ? Post.all : Post.published
+    end
+
+    # 지금 요청의 언어(/ja 면 일본어)에 속한, 이 방문자에게 보이는 글.
+    # 목록·검색·아카이브·태그·글 조회·사이드바가 모두 이것을 거치므로 언어가 여기서 한 번에 나뉜다.
+    def post_scope
+      visible_posts.where(locale: I18n.locale.to_s)
     end
 
     # 카테고리·태그·연도는 열거 가능한 값이고 링크로만 도달한다. 매칭이 0건이라는 것은

@@ -146,16 +146,26 @@ class Post < ApplicationRecord
 
   # === Instance Methods ===
 
+  # URL 의 언어 접두사. 기본 언어(한국어)는 접두사가 없다(/posts/x), 일본어는 /ja/posts/x.
+  # 다른 언어의 글로 가는 링크·리다이렉트에서 post_path(post, locale: post.url_locale) 로 쓴다.
+  # 같은 언어 안의 링크는 라우트가 현재 요청의 locale 을 이어 받으므로 넘기지 않아도 된다.
+  def url_locale
+    locale == I18n.default_locale.to_s ? nil : locale
+  end
+
+  # 이전/다음/추천 글은 같은 언어 안에서만 고른다. 한국어 글 아래에 일본어 글이 걸리면
+  # 링크가 언어를 넘나들고, 글 하나를 번역하면 원문과 번역이 서로의 이웃이 된다.
+
   # 이전 게시글 (published_at 기준)
   # 카드가 커버 이미지를 그리므로 첨부를 함께 적재한다. 빠뜨리면 카드 한 장당
   # attachment/blob 조회가 두 번씩 더 붙는다.
   def previous_post
-    Post.published.with_attached_cover_image.where("published_at < ?", published_at).recent.first
+    Post.published.where(locale: locale).with_attached_cover_image.where("published_at < ?", published_at).recent.first
   end
 
   # 다음 게시글 (published_at 기준)
   def next_post
-    Post.published.with_attached_cover_image.where("published_at > ?", published_at).order(published_at: :asc).first
+    Post.published.where(locale: locale).with_attached_cover_image.where("published_at > ?", published_at).order(published_at: :asc).first
   end
 
   # 추천 게시글: 같은 태그를 가진 게시글 (공개된 글만 노출)
@@ -164,6 +174,7 @@ class Post < ApplicationRecord
     return [] if my_tag_ids.empty?
 
     Post.published
+        .where(locale: locale)
         .with_attached_cover_image
         .joins("INNER JOIN posts_tags ON posts_tags.post_id = posts.id")
         .where("posts_tags.tag_id IN (?)", my_tag_ids)

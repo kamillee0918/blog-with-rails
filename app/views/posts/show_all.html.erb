@@ -66,7 +66,7 @@
                                         <%# 직접 order('COUNT(*) DESC') 를 쓰면 Rails 가 raw SQL 로 보고 거부한다.
                                             Tag.popular_with_counts 는 Arel.sql 로 감싼 같은 질의이고,
                                             404 페이지도 이미 그것을 쓴다. %>
-                                        <% all_tags = Tag.popular_with_counts(10) %>
+                                        <% all_tags = Tag.popular_with_counts(10, locale: I18n.locale) %>
                                         <% if all_tags.any? %>
                                           <section>
                                             <br>
