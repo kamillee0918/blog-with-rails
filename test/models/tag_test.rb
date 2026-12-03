@@ -10,13 +10,13 @@ class TagTest < ActiveSupport::TestCase
     Tag.create!(name: "ruby")
     duplicate = Tag.new(name: "ruby")
     assert_not duplicate.valid?
-    assert_includes duplicate.errors[:name], "has already been taken"
+    assert duplicate.errors.of_kind?(:name, :taken)
   end
 
   test "validates presence of name" do
     tag = Tag.new(name: "")
     assert_not tag.valid?
-    assert_includes tag.errors[:name], "can't be blank"
+    assert tag.errors.of_kind?(:name, :blank)
   end
 
   test "find_or_create_by_name normalizes and finds existing" do
