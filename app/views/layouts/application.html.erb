@@ -473,6 +473,7 @@ end %>
                 </div>
                 <a href="https://github.com/kamillee0918">About</a>
                 <a href="#">Project</a>
+                <%= language_switch_link %>
               </div>
               <div class="ts-header__col ts-col-center"></div>
               <div class="ts-header__col ts-col-right">
@@ -566,6 +567,10 @@ end %>
                       </li>
                       <li>
                         <%= link_to "Project" , "#" %>
+                      </li>
+                      <%# 모바일 헤더에는 자리가 없어 언어 전환 링크는 푸터에도 둔다 %>
+                      <li>
+                        <%= language_switch_link %>
                       </li>
                       <% if admin_signed_in? %>
                         <li>

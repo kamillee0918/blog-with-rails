@@ -85,10 +85,18 @@ class PostsController < ApplicationController
     # 살리려고 그대로 두고, 정식 주소(to_param)가 아니면 영구 이동으로 보낸다.
     return redirect_to(post_path(@post), status: :moved_permanently) if params[:id] != @post.to_param
 
+    # 같은 글의 다른 언어판 — 언어 전환 링크와 hreflang 이 가리킨다. 방문자에게 보이는 글만
+    # 고르므로 예약 공개된 번역은 공개 시각이 지나야 나타난다.
+    @counterpart = @post.counterpart(helpers.other_locale, scope: visible_posts)
+
     if admin_signed_in?
       set_no_cache_headers
     else
-      return unless stale?(@post)
+      # ETag 에 상대 언어판도 넣는다. 원문 페이지는 번역이 저장될 때 touch 로 바뀌지만,
+      # 번역 페이지는 원문 slug 가 바뀌어도 그대로이고, 예약 번역이 공개되는 순간에는
+      # 어느 레코드도 바뀌지 않는다. 그대로 두면 304 로 옛 전환 링크와 hreflang 이 남는다.
+      # (배열이면 last_modified 는 Enumerable#maximum(:updated_at) 으로 계산된다)
+      return unless stale?([ @post, @counterpart ].compact)
     end
 
     @recent_posts = post_scope.recent.limit(5)

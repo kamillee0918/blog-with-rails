@@ -1,4 +1,5 @@
 <% content_for :title, t("site.title") %>
+<% content_for :head, home_hreflang_links %>
 <%# 레이아웃이 body 에 home 을 붙이는 기준. URL 로 판정하지 않는다(layouts/application 참고). %>
 <% content_for :front_page, "true" %>
 

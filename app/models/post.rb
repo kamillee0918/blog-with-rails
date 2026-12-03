@@ -153,6 +153,23 @@ class Post < ApplicationRecord
     locale == I18n.default_locale.to_s ? nil : locale
   end
 
+  # 같은 글의 다른 언어판. 원문이면 그 언어의 번역을, 번역이면 원문(또는 원문의 다른 언어
+  # 번역)을 돌려준다. 공개 여부는 보지 않으므로 호출하는 쪽이 방문자에게 보이는 범위를
+  # scope 로 넘긴다 — 예약 공개된 번역을 미리 가리키지 않게.
+  def counterpart(target_locale, scope: Post.all)
+    target_locale = target_locale.to_s
+    return nil if target_locale == locale
+
+    original = source_post || self
+    candidates = scope.where(locale: target_locale)
+
+    if original.locale == target_locale
+      candidates.find_by(id: original.id)
+    else
+      candidates.find_by(source_post_id: original.id)
+    end
+  end
+
   # 이전/다음/추천 글은 같은 언어 안에서만 고른다. 한국어 글 아래에 일본어 글이 걸리면
   # 링크가 언어를 넘나들고, 글 하나를 번역하면 원문과 번역이 서로의 이웃이 된다.
 
