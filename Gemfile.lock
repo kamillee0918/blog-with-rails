@@ -403,7 +403,7 @@ DEPENDENCIES
   importmap-rails
   jbuilder
   kaminari
-  minitest (~> 6.0)
+  minitest (~> 6.1)
   pg (~> 1.7)
   propshaft
   puma (>= 5.0)
