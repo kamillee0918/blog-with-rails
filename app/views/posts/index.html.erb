@@ -1,4 +1,6 @@
 <% content_for :title, "Kamil Lee의 개발 일기" %>
+<%# 레이아웃이 body 에 home 을 붙이는 기준. URL 로 판정하지 않는다(layouts/application 참고). %>
+<% content_for :front_page, "true" %>
 
 <div class="ts-site-content ts-sidebar-enabled ts-singular-thumbnail-enabled">
   <%# 아래에서 여러 번 훑으므로 relation 을 한 번만 적재한다. 적재 전 relation 에

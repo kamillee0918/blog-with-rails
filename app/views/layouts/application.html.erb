@@ -442,8 +442,12 @@
                         <% end %>
 </head>
 
-<%# 페이지별 body 클래스 설정 %>
-<% body_classes = if current_page?(root_path)
+<%# 페이지별 body 클래스 설정
+    home 은 URL 이 아니라 프런트 페이지 템플릿(posts/index)이 실제로 렌더됐는지로 정한다.
+    current_page?(root_path) 는 쿼리스트링을 무시해서, /?page=1 처럼 루트에서 목록(show_all)을
+    렌더해도 참이 됐다. 그러면 body.home 의 전폭 규칙(site.css)이 목록 컨테이너의 최대 폭과
+    좌우 여백을 지운다. 반대로 프런트 페이지를 렌더하는 /posts 에서는 거짓이었다. %>
+<% body_classes = if content_for?(:front_page)
   "home wp-singular page-template page-template-front-page page-template-front-page-php page wp-embed-responsive wp-theme-tinyspeck"
 elsif controller_name == 'posts' && action_name == 'show'
   "wp-singular post-template-default single single-post single-format-standard wp-embed-responsive wp-theme-tinyspeck"
