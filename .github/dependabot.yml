@@ -1,5 +1,7 @@
 version: 2
 updates:
+# bundler 는 groups 를 두지 않는다. dependabot 의 그룹 PR 은 커밋 하나라서 gem 별로 되돌릴 수 없다.
+# 여러 건이 쌓이면 gem 별 커밋으로 묶은 PR 하나로 대체한다 — CLAUDE.md 의 "Dependency updates" 참고.
 - package-ecosystem: bundler
   directory: "/"
   schedule:
@@ -10,3 +12,8 @@ updates:
   schedule:
     interval: weekly
   open-pull-requests-limit: 10
+  # 액션은 gem 이 아니므로 minor/patch 를 한 PR 로 묶는다. major 는 입력·동작이 바뀔 수 있어 개별 PR 로 둔다.
+  groups:
+    github-actions:
+      patterns: ["*"]
+      update-types: [minor, patch]
