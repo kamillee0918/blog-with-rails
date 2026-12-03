@@ -451,4 +451,29 @@ class PostTest < ActiveSupport::TestCase
     assert_equal [ other_ko ], ko.recommended_posts.to_a
     assert_empty ja.recommended_posts.to_a
   end
+
+  test "counterpart 는 원문에서 번역을, 번역에서 원문을 찾는다" do
+    ko = create_post(title: "Counterpart Source")
+    ja = create_post(title: "対の記事", locale: "ja", source_post: ko)
+
+    assert_equal ja, ko.counterpart(:ja)
+    assert_equal ko, ja.counterpart(:ko)
+    assert_nil ko.counterpart(:ko)
+  end
+
+  test "counterpart 는 넘겨받은 범위 밖의 글(예약 공개 번역)을 돌려주지 않는다" do
+    ko = create_post(title: "Scheduled Counterpart")
+    create_post(title: "予約", locale: "ja", source_post: ko, published_at: 1.day.from_now)
+
+    assert_nil ko.counterpart(:ja, scope: Post.published)
+    assert_not_nil ko.counterpart(:ja)
+  end
+
+  test "원문이 지워진 번역은 상대 언어판이 없다" do
+    ko = create_post(title: "Deleted Source")
+    ja = create_post(title: "残った翻訳", locale: "ja", source_post: ko)
+    ko.destroy!
+
+    assert_nil ja.reload.counterpart(:ko)
+  end
 end

@@ -640,4 +640,98 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     get "/404", params: { locale: "fr" }
     assert_response :success
   end
+
+  # === 화면 언어 · 언어 전환 · hreflang ===
+  def canonical_host
+    "https://#{ENV["APP_HOST"].presence || "www.example.com"}"
+  end
+
+  test "/ja 는 lang · 사이트 제목 · 기본 설명문이 일본어다" do
+    get "/"
+    assert_select "html[lang=?]", "ko"
+    assert_select "title", text: /Kamil Lee의 개발 일기/
+
+    get "/ja"
+    assert_select "html[lang=?]", "ja"
+    assert_select "title", text: /Kamil Leeの開発日記/
+    assert_select "meta[name=description][content=?]", I18n.t("site.description", locale: :ja)
+  end
+
+  test "/ja 의 빈 목록 안내는 일본어다" do
+    get "/ja"
+
+    assert_select "h2", text: "記事はありません"
+    assert_includes response.body, "最初の記事を書いて、ブログを始めてみましょう！"
+    assert_select "a", text: "記事を書く"
+  end
+
+  test "홈은 / 와 /ja 를 서로의 언어판으로 알린다" do
+    get "/ja"
+
+    assert_select "link[rel=alternate][hreflang=ko][href=?]", "#{canonical_host}/"
+    assert_select "link[rel=alternate][hreflang=ja][href=?]", "#{canonical_host}/ja"
+    assert_select "link[rel=alternate][hreflang=x-default][href=?]", "#{canonical_host}/"
+  end
+
+  test "번역이 없는 글은 hreflang 이 없고, 전환 링크는 상대 언어 홈으로 간다" do
+    get "/posts/#{@post.slug}"
+
+    assert_select "link[rel=alternate][hreflang]", 0
+    assert_select "a[hreflang=ja][href=?]", "/ja", minimum: 1, text: "日本語"
+  end
+
+  test "번역이 있으면 두 언어판이 hreflang 과 전환 링크로 서로를 가리킨다" do
+    create_post(title: "翻訳された記事", locale: "ja", source_post: @post)
+    ko_url = "#{canonical_host}/posts/#{@post.slug}"
+    ja_url = "#{canonical_host}/ja/posts/#{@post.slug}"
+
+    [ "/posts/#{@post.slug}", "/ja/posts/#{@post.slug}" ].each do |path|
+      get path
+      assert_select "link[rel=alternate][hreflang=ko][href=?]", ko_url
+      assert_select "link[rel=alternate][hreflang=ja][href=?]", ja_url
+      assert_select "link[rel=alternate][hreflang=x-default][href=?]", ko_url
+    end
+
+    get "/posts/#{@post.slug}"
+    assert_select "a[hreflang=ja][href=?]", "/ja/posts/#{@post.slug}", minimum: 1
+    get "/ja/posts/#{@post.slug}"
+    assert_select "a[hreflang=ko][href=?]", "/posts/#{@post.slug}", minimum: 1, text: "한국어"
+  end
+
+  # 공개 시각이 지나는 순간에는 어느 레코드도 바뀌지 않는다. ETag 에 상대 언어판이 들어
+  # 있어야 304 로 옛 화면(링크 없음)이 남지 않는다.
+  test "예약 공개된 번역은 공개 시각이 지나야 방문자에게 연결되고, 그때 ETag 가 바뀐다" do
+    delete logout_url
+    create_post(title: "予約翻訳", locale: "ja", source_post: @post, published_at: 1.day.from_now)
+
+    get "/posts/#{@post.slug}"
+    assert_response :success
+    assert_select "link[rel=alternate][hreflang]", 0
+    assert_select "a[hreflang=ja][href=?]", "/ja", minimum: 1
+    etag = response.headers["ETag"]
+
+    travel 2.days do
+      get "/posts/#{@post.slug}", headers: { "If-None-Match" => etag }
+
+      assert_response :success
+      assert_select "link[rel=alternate][hreflang=ja]"
+      assert_select "a[hreflang=ja][href=?]", "/ja/posts/#{@post.slug}", minimum: 1
+    end
+  end
+
+  # 원문을 고쳐도 번역 레코드는 그대로다(touch 는 번역 → 원문 방향뿐).
+  test "원문의 slug 가 바뀌면 번역 페이지의 ETag 와 전환 링크가 바뀐다" do
+    delete logout_url
+    create_post(title: "翻訳", locale: "ja", source_post: @post)
+
+    get "/ja/posts/my-string"
+    assert_response :success
+    etag = response.headers["ETag"]
+
+    @post.update!(slug: "renamed-source")
+
+    get "/ja/posts/my-string", headers: { "If-None-Match" => etag }
+    assert_response :success
+    assert_select "a[hreflang=ko][href=?]", "/posts/renamed-source", minimum: 1
+  end
 end
