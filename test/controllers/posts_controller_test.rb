@@ -27,6 +27,25 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to post_url(Post.last)
   end
 
+  test "글쓰기 폼에서 언어와 번역 원문을 고를 수 있다" do
+    get new_post_url
+
+    assert_select "select[name='post[locale]'] option[value='ja']"
+    assert_select "select[name='post[source_post_id]'] option[value='#{@post.id}']"
+  end
+
+  test "번역글을 만들면 언어와 원문이 저장되고 원문 slug 를 받는다" do
+    assert_difference("Post.count") do
+      post posts_url, params: { post: { title: "翻訳記事", category: "Tech", published_at: @post.published_at,
+                                        locale: "ja", source_post_id: @post.id } }
+    end
+
+    translation = Post.last
+    assert_equal "ja", translation.locale
+    assert_equal @post, translation.source_post
+    assert_equal @post.slug, translation.slug
+  end
+
   test "should show post" do
     get post_url(@post)
     assert_response :success
