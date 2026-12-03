@@ -191,6 +191,16 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # ensure_listing_exists! 가 @posts.empty? 가 아니라 total_count 로 판정하는 이유다.
+  # 분류는 있는데 페이지만 없는 경우를 "분류가 없다"로 착각해 404 를 내면 안 된다.
+  test "글이 있는 태그는 범위를 넘는 페이지여도 404 가 아니다" do
+    delete logout_url
+    posts(:one).tag_list = "archive-probe, second-probe"
+
+    get tag_posts_path(tag: "archive-probe", page: 99)
+    assert_response :success
+  end
+
   test "필터가 없는 목록은 404 로 바뀌지 않는다" do
     delete logout_url
     get posts_path
