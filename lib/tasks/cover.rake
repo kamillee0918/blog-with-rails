@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 namespace :cover do
-  desc "다른 글의 표지를 그대로 재사용한다 (SRC=슬러그|id DST=슬러그|id, FORCE=1 이면 기존 표지 교체)"
+  # 번역글은 원문과 slug 를 공유하므로 slug 로는 원문(한국어 글)이 잡힌다.
+  # 원문 표지를 번역글에 붙일 때는 DST 에 번역글의 id 를 준다.
+  desc "다른 글의 표지를 그대로 재사용한다 (SRC=슬러그|id DST=슬러그|id, FORCE=1 이면 기존 표지 교체, 번역글은 id 로 지정)"
   task reuse: :environment do
     src = ENV["SRC"].to_s.strip
     dst = ENV["DST"].to_s.strip

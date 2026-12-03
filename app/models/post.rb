@@ -2,6 +2,26 @@ class Post < ApplicationRecord
   has_and_belongs_to_many :tags
   has_rich_text :content
 
+  # === 언어 ===
+  #
+  # 언어별 글은 별도 행이다. 번역글은 source_post 로 원문을 가리키고, 일본어로만
+  # 쓴 글은 source_post 가 비어 있다. 원문↔번역은 한 단계만 둔다(번역의 번역 금지).
+  #
+  # touch: 번역글이 생기거나 바뀌면 원문 페이지의 언어 전환 링크도 바뀌어야 하는데,
+  # 원문 레코드는 그대로라 ETag(stale?(@post))가 움직이지 않는다. tag_list= 가
+  # 스스로를 touch 하는 것과 같은 이유다.
+  LOCALES = %w[ko ja].freeze
+
+  belongs_to :source_post, class_name: "Post", optional: true, touch: true, inverse_of: :translations
+  has_many :translations, class_name: "Post", foreign_key: :source_post_id, inverse_of: :source_post,
+                          dependent: :nullify
+
+  # 한국어는 공백으로 나눈 단어 수(word_count)를 분당 180 단어로, 띄어쓰기가 거의
+  # 없는 일본어는 공백을 뺀 글자 수를 분당 500 자로 나눈다. 일본어 값은 실제 글을
+  # 보고 조정할 출발점이다.
+  WORDS_PER_MINUTE = 180
+  JA_CHARS_PER_MINUTE = 500
+
   # === 표지 variant ===
   #
   # 뷰가 실제로 요청하는 변환에만 이름을 붙인다. ImageHelper 는 인라인 해시 대신
@@ -58,7 +78,11 @@ class Post < ApplicationRecord
   validates :title, presence: true
   validates :published_at, presence: true
   validates :category, presence: true
-  validates :slug, uniqueness: true, allow_blank: true  # slug는 선택사항 (한국어 제목 대응)
+  validates :locale, inclusion: { in: LOCALES }
+  # slug는 선택사항 (한국어 제목 대응). 번역글이 원문과 같은 slug 를 쓰므로 언어 안에서만 유일하다.
+  validates :slug, uniqueness: { scope: :locale }, allow_blank: true
+  validates :locale, uniqueness: { scope: :source_post_id, message: "번역이 이미 있습니다" }, if: :source_post_id?
+  validate :source_post_must_be_an_original_in_another_locale
 
   # === Callbacks ===
   before_validation :generate_slug
@@ -97,11 +121,19 @@ class Post < ApplicationRecord
   def self.find_by_slug_or_id(param)
     # 숫자로만 구성되면 id로 찾기, 아니면 slug로 찾기
     if param.to_s.match?(/\A\d+\z/)
-      all.find_by(id: param) || all.find_by(slug: param)
+      all.find_by(id: param) || find_by_slug_preferring_default_locale(param)
     else
-      all.find_by(slug: param) || all.find_by(id: param)
+      find_by_slug_preferring_default_locale(param) || all.find_by(id: param)
     end
   end
+
+  # 번역글은 원문과 slug 를 공유하므로, 언어를 거르지 않은 스코프에서는 같은 slug 가
+  # 둘 걸린다. 그대로 find_by 하면 어느 쪽이 나올지 DB 마음이라, LOCALES 순서대로
+  # 기본 언어(한국어) 글을 고른다 — 언어 접두사 없는 /posts/:slug 가 가리키는 글이다.
+  def self.find_by_slug_preferring_default_locale(param)
+    all.in_order_of(:locale, LOCALES).find_by(slug: param)
+  end
+  private_class_method :find_by_slug_preferring_default_locale
 
   def self.find_by_slug_or_id!(param)
     find_by_slug_or_id(param) || raise(ActiveRecord::RecordNotFound, "Couldn't find Post")
@@ -162,8 +194,8 @@ class Post < ApplicationRecord
   # 저장 시점에 세어 둔 word_count 를 쓴다. 목록 카드마다 본문을 파싱하던 것을
   # 없애기 위한 것이므로, 여기서 content 를 건드리면 의미가 사라진다.
   def read_time
-    words_per_minute = 180
-    minutes = [ 1, (word_count.to_i / words_per_minute.to_f).ceil ].max
+    per_minute = locale == "ja" ? JA_CHARS_PER_MINUTE : WORDS_PER_MINUTE
+    minutes = [ 1, (word_count.to_i / per_minute.to_f).ceil ].max
     "#{minutes} min read"
   end
 
@@ -216,16 +248,51 @@ class Post < ApplicationRecord
 
   private
 
+  # 원문↔번역을 한 단계로 묶어 두는 규칙. 원문이 번역글이거나, 번역글이 딸린 글이
+  # 다시 번역글이 되면 "이 글의 일본어판"을 한 번에 찾을 수 없게 된다.
+  def source_post_must_be_an_original_in_another_locale
+    return if source_post.nil?
+
+    if source_post == self
+      errors.add(:source_post, "자기 자신을 원문으로 지정할 수 없습니다")
+    elsif source_post.source_post_id.present?
+      errors.add(:source_post, "번역글은 원문이 될 수 없습니다")
+    elsif source_post.locale == locale
+      errors.add(:source_post, "원문과 언어가 같습니다")
+    elsif persisted? && translations.exists?
+      errors.add(:source_post, "번역글이 딸린 글은 다른 글의 번역글이 될 수 없습니다")
+    end
+  end
+
   # read_time 이 쓸 단어 수를 저장 시점에 한 번만 센다.
   # Action Text 본문은 posts 컬럼이 아니라서 게시글 자체는 dirty 로 표시되지 않지만,
   # before_save 는 변경이 없어도 실행되므로 여기서 다시 세어 두면 항상 최신이다.
+  #
+  # 일본어는 단어 대신 글자를 센다(공백 제외). 저장된 본문의 코드 블록은 BASE64: 로
+  # 인코딩되어 있어서, 공백으로 나누는 한국어에서는 블록 하나가 1 단어지만 글자로
+  # 세면 인코딩 길이만큼 부풀어 읽기 시간이 수 분씩 늘어난다. 그래서 먼저 걷어 낸다.
   def sync_word_count
-    self.word_count = content.to_plain_text.to_s.split.size
+    text = content.to_plain_text.to_s
+
+    self.word_count =
+      if locale == "ja"
+        text.gsub(%r{BASE64:[A-Za-z0-9+/=]+}, "").gsub(/\s+/, "").length
+      else
+        text.split.size
+      end
   end
 
   # 영어 제목은 자동 slug 생성, 한국어 제목은 slug 비워둠 (ID로 접근)
+  # 번역글은 원문의 slug 를 그대로 받는다 — 일본어 제목은 parameterize 하면 비어 버리고,
+  # /posts/x 와 /ja/posts/x 가 짝을 이루는 편이 주소만 보고도 원문을 알 수 있다.
   def generate_slug
     return if slug.present?  # 이미 slug가 있으면 유지
+
+    if source_post&.slug.present?
+      self.slug = source_post.slug
+      return
+    end
+
     return unless title.present?
 
     generated = title.parameterize

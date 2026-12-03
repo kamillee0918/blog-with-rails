@@ -27,7 +27,23 @@
         <div class="ts-search__wrapper">
           <%= form.label :slug, "Slug" %>
           <div class="ts-search__group" style="<%= post.errors[:slug].any? ? 'border-bottom: 1px solid var(--wp--preset--color--vivid-red)' : '' %>">
-            <%= form.text_field :slug, class: "ts-search__input", style: "border: none; outline: none;", placeholder: "비워두면 영어 제목 기반으로 자동 생성", onfocus: "this.parentElement.style.borderBottom = '1px solid var(--wp--preset--color--vivid-cyan-blue)'", onblur: "if (!this.classList.contains('error')) { this.parentElement.style.borderBottom = '' }" %>
+            <%= form.text_field :slug, class: "ts-search__input", style: "border: none; outline: none;", placeholder: "비워두면 영어 제목 기반으로 자동 생성 (번역글은 원문 slug 를 따름)", onfocus: "this.parentElement.style.borderBottom = '1px solid var(--wp--preset--color--vivid-cyan-blue)'", onblur: "if (!this.classList.contains('error')) { this.parentElement.style.borderBottom = '' }" %>
+          </div>
+        </div>
+
+        <!-- 게시글 언어 필드 -->
+        <div class="ts-search__wrapper">
+          <%= form.label :locale, "Language" %>
+          <div class="ts-search__group" style="<%= post.errors[:locale].any? ? 'border-bottom: 1px solid var(--wp--preset--color--vivid-red)' : '' %>">
+            <%= form.select :locale, post_locale_options, {}, class: "ts-search__input", style: "border: none; outline: none;" %>
+          </div>
+        </div>
+
+        <!-- 번역 원문 필드 (번역글일 때만 고른다. 일본어로만 쓰는 글은 비워 둔다) -->
+        <div class="ts-search__wrapper">
+          <%= form.label :source_post_id, "Translation of" %>
+          <div class="ts-search__group" style="<%= post.errors[:source_post].any? ? 'border-bottom: 1px solid var(--wp--preset--color--vivid-red)' : '' %>">
+            <%= form.select :source_post_id, source_post_options(post), { include_blank: "없음 (원문이거나 번역이 아닌 글)" }, class: "ts-search__input", style: "border: none; outline: none;" %>
           </div>
         </div>
 

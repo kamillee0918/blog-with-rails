@@ -180,7 +180,7 @@ class PostsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def post_params
-      permitted = params.expect(post: [ :title, :summary, :author, :tag_list, :published_at, :content, :cover_image, :slug, :category ])
+      permitted = params.expect(post: [ :title, :summary, :author, :tag_list, :published_at, :content, :cover_image, :slug, :category, :locale, :source_post_id ])
 
       # 코드 블록 내용을 Base64로 인코딩하여 ActionText sanitizer를 우회
       if permitted[:content].present?
