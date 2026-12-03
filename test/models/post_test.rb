@@ -290,4 +290,122 @@ class PostTest < ActiveSupport::TestCase
     assert_equal 1, listing.search("count-probe").page(1).total_count
     assert_equal 1, listing.by_tag("count-probe-a").page(1).total_count
   end
+
+  # === 언어 · 번역 Tests ===
+  def create_post(**attrs)
+    Post.create!({ category: "Test", published_at: 1.day.ago }.merge(attrs))
+  end
+
+  test "언어를 고르지 않은 글은 한국어다" do
+    assert_equal "ko", create_post(title: "Default Locale").locale
+  end
+
+  test "정해진 언어가 아니면 저장하지 않는다" do
+    post = Post.new(title: "Unknown Locale", category: "Test", published_at: Time.current, locale: "en")
+
+    assert_not post.valid?
+    assert post.errors.of_kind?(:locale, :inclusion)
+  end
+
+  test "같은 slug 를 언어마다 하나씩 쓸 수 있다" do
+    create_post(title: "Shared Slug")
+    ja = create_post(title: "共有スラッグ", slug: "shared-slug", locale: "ja")
+
+    assert_equal "shared-slug", ja.slug
+  end
+
+  test "같은 언어 안에서는 slug 가 겹치면 저장하지 않는다" do
+    create_post(title: "Taken Slug")
+    duplicate = Post.new(title: "Another", slug: "taken-slug", category: "Test", published_at: Time.current)
+
+    assert_not duplicate.valid?
+    assert duplicate.errors.of_kind?(:slug, :taken)
+  end
+
+  test "일본어 제목만으로는 slug 가 생기지 않는다" do
+    assert_nil create_post(title: "日本語のタイトル", locale: "ja").slug
+  end
+
+  test "번역글은 slug 를 비워 두면 원문 slug 를 받는다" do
+    source = create_post(title: "Source For Slug")
+    translation = create_post(title: "翻訳", locale: "ja", source_post: source)
+
+    assert_equal "source-for-slug", translation.slug
+  end
+
+  test "번역글은 원문과 언어가 같으면 저장하지 않는다" do
+    source = create_post(title: "Same Locale Source")
+    post = Post.new(title: "Same Locale", category: "Test", published_at: Time.current, source_post: source)
+
+    assert_not post.valid?
+    assert_includes post.errors[:source_post], "원문과 언어가 같습니다"
+  end
+
+  test "번역글을 원문으로 삼을 수 없다" do
+    source = create_post(title: "Chain Source")
+    translation = create_post(title: "連鎖", locale: "ja", source_post: source)
+    post = Post.new(title: "Chain Ko", category: "Test", published_at: Time.current, source_post: translation)
+
+    assert_not post.valid?
+    assert_includes post.errors[:source_post], "번역글은 원문이 될 수 없습니다"
+  end
+
+  test "원문 하나에 같은 언어 번역은 하나뿐이다" do
+    source = create_post(title: "One Translation")
+    create_post(title: "最初", locale: "ja", source_post: source)
+    second = Post.new(title: "二番目", category: "Test", published_at: Time.current, locale: "ja", source_post: source)
+
+    assert_not second.valid?
+    assert second.errors.of_kind?(:locale, :taken)
+  end
+
+  test "번역글이 딸린 글은 다른 글의 번역글이 될 수 없다" do
+    original = create_post(title: "Has Translation")
+    create_post(title: "翻訳あり", locale: "ja", source_post: original)
+    other = create_post(title: "別の原文", locale: "ja")
+
+    original.source_post = other
+
+    assert_not original.valid?
+    assert_includes original.errors[:source_post], "번역글이 딸린 글은 다른 글의 번역글이 될 수 없습니다"
+  end
+
+  test "자기 자신을 원문으로 지정할 수 없다" do
+    post = create_post(title: "Self Source")
+    post.source_post_id = post.id
+
+    assert_not post.valid?
+    assert_includes post.errors[:source_post], "자기 자신을 원문으로 지정할 수 없습니다"
+  end
+
+  # 원문 페이지는 stale?(@post) 로 ETag 를 만든다. 번역글이 생겨도 원문 레코드가
+  # 그대로면 304 가 나가 언어 전환 링크가 영영 나타나지 않는다.
+  test "번역글을 저장하면 원문의 updated_at 이 바뀐다" do
+    source = create_post(title: "Touched Source")
+    before = source.updated_at
+
+    travel 1.second do
+      create_post(title: "触る", locale: "ja", source_post: source)
+    end
+
+    assert_operator source.reload.updated_at, :>, before
+  end
+
+  test "원문을 지우면 번역글은 독립 글로 남는다" do
+    source = create_post(title: "Removed Source")
+    translation = create_post(title: "残る", locale: "ja", source_post: source)
+
+    source.destroy!
+
+    assert_nil translation.reload.source_post_id
+  end
+
+  # 일본어 글을 먼저 만들어, 정렬 없는 find_by 라면 먼저 들어간 일본어 글이 나오게 한다.
+  test "slug 가 같은 ko/ja 글이 있으면 언어를 거르지 않은 조회는 한국어 글을 고른다" do
+    ja = create_post(title: "先に書いた日本語", slug: "shared-lookup", locale: "ja")
+    ko = create_post(title: "Shared Lookup")
+
+    assert_equal ko, Post.find_by_slug_or_id("shared-lookup")
+    assert_equal ja, Post.where(locale: "ja").find_by_slug_or_id("shared-lookup")
+  end
 end

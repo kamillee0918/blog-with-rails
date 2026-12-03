@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_01_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -61,15 +61,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_01_060000) do
     t.string "author"
     t.string "category"
     t.datetime "created_at", null: false
+    t.string "locale", default: "ko", null: false
     t.datetime "published_at"
     t.string "slug"
+    t.bigint "source_post_id"
     t.text "summary"
     t.string "title"
     t.datetime "updated_at", null: false
     t.integer "word_count"
     t.index ["category"], name: "index_posts_on_category"
+    t.index ["locale", "slug"], name: "index_posts_on_locale_and_slug", unique: true
     t.index ["published_at"], name: "index_posts_on_published_at"
-    t.index ["slug"], name: "index_posts_on_slug", unique: true
+    t.index ["source_post_id", "locale"], name: "index_posts_on_source_post_id_and_locale", unique: true
   end
 
   create_table "posts_tags", id: false, force: :cascade do |t|
@@ -89,6 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_01_060000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "posts", "posts", column: "source_post_id", on_delete: :nullify
   add_foreign_key "posts_tags", "posts"
   add_foreign_key "posts_tags", "tags"
 end
