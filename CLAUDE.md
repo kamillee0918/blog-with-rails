@@ -58,6 +58,15 @@ The title prefix names the single dominant type; labels are the multi-axis dimen
 해당 없음 — 운영 중 발견해 즉시 수정
 ```
 
+## Dependency updates
+
+- **One gem per commit.** Bundler updates are deliberately *not* grouped in `.github/dependabot.yml`: a Dependabot group PR is a single commit, and each gem must stay revertable on its own. Only `github-actions` minor/patch updates are grouped. Do not add bundler `groups`.
+- When several Dependabot PRs pile up, replace them with one PR that has one commit per gem, riskiest last, with tests for any behaviour change committed before the gem that changes it (#161, #203). Dependabot closes the superseded PRs itself ("Looks like X is up-to-date now"); one it misses (#189) can be closed by hand — closing is fine, editing its body is not.
+- Resolve lockfiles on the production image, not on Windows. `fly console --vm-cpu-kind shared --vm-cpus 1 --vm-memory 1024` starts an ephemeral machine (no volume unless `--volume`, destroyed on exit; `--vm-memory` alone fails with `invalid CPU kind ''`). There: fetch `Gemfile`/`Gemfile.lock` for the base commit from raw.githubusercontent.com and check their sha256 (the image's copies were built from a Windows tree), `unset BUNDLE_DEPLOYMENT`, `export BUNDLE_FROZEN=false`, then `bundle lock --update <gem> --conservative` one gem at a time, keeping each step's lockfile. Copy the results out with `fly ssh sftp get -A <fdaa address printed by fly console>` — `-s` silently picks the production machine instead.
+- Never `bundle update` inside the running machine: the image is frozen (`BUNDLE_DEPLOYMENT=1`), has no compiler for native gems, and its root filesystem is rebuilt on restart. Production only changes through `fly deploy` of the committed lockfile — from a freshly pulled `main`, since `fly deploy` builds from the local working tree.
+- Updating `rails` unlocks `minitest` (activesupport depends on it) and with it `prism` and `rubocop-ast`; expect them in the diff (#202).
+- CI also runs weekly on `main` (Monday 00:17 UTC) and on demand (`workflow_dispatch`), so a new advisory in bundler-audit's database or a Brakeman release (`bin/brakeman` passes `--ensure-latest`, and Brakeman also flags vulnerable Ruby versions) shows up without waiting for a PR (#205). A red scheduled run means `main` itself needs a gem or Ruby bump, not a code fix.
+
 ## Architecture
 
 ### Database topology
