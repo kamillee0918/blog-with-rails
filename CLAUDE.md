@@ -93,6 +93,8 @@ Changing only a post's tags does not dirty the record, so `Post#tag_list=` touch
 
 Posts are addressed by slug or numeric id (`to_param`): English titles auto-generate a slug via `parameterize`; Korean titles produce an empty slug and fall back to id.
 
+Each language is its own row: `posts.locale` (`ko` default, `Post::LOCALES`) and `posts.source_post_id`, which points a translation at its original (one level only — a translation cannot be an original, and an original gets at most one translation per locale). Slugs are unique **per locale** (`index_posts_on_locale_and_slug`) and a translation left without a slug inherits the original's, so `/posts/x` and its translation share `x`. That makes an unscoped slug lookup ambiguous; `find_by_slug_or_id` orders by `LOCALES` so the Korean row wins — scope by locale when you mean another language (and pass a translation's id to `cover:reuse`). Saving a translation touches the original, for the same reason `tag_list=` touches: the original's `stale?(@post)` ETag must move when its language switch changes. Japanese posts store a character count (whitespace and `BASE64:` code-block payloads stripped) in `word_count`, and `read_time` divides by `JA_CHARS_PER_MINUTE`. Locale-prefixed routing (`/ja/...`) is not in place yet — until it is, Japanese rows would appear in the Korean listings.
+
 ### Code-block Base64 pipeline (most non-obvious subsystem)
 
 Action Text's sanitizer (Nokogiri) corrupts HTML entities inside `<pre><code>`. The workaround spans four files and both directions must stay in sync:
