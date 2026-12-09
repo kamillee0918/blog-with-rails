@@ -49,7 +49,7 @@ gem "ruby-vips", "~> 2.0"
 gem "kaminari"
 
 # Centralization of locale data collection for Ruby on Rails.
-gem "rails-i18n", "~> 8.1.0" # For Rails >= 8.0.0
+gem "rails-i18n", "~> 8.1.2" # For Rails >= 8.0.0
 
 # minitest provides a complete suite of testing facilities supporting TDD, BDD, mocking, and benchmarking.
 gem "minitest", "~> 6.1"
